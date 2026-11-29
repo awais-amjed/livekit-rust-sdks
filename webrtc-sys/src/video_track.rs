@@ -128,6 +128,8 @@ pub mod ffi {
         ) -> bool;
         fn take_keyframe_request(self: &VideoTrackSource) -> bool;
         fn take_rate_control_request(self: &VideoTrackSource) -> EncodedRateControlRequest;
+        // RIFT PATCH: a dropped frame and a keyframe that mends the chain, told
+        // apart from a keyframe a viewer asked for.
         fn take_chain_breaks(self: &VideoTrackSource) -> u32;
         fn take_chain_repair_request(self: &VideoTrackSource) -> bool;
         fn set_packet_trailer_handler(

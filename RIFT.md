@@ -86,6 +86,14 @@ needs. Everything else is upstream, unchanged.
    Windows (cargo-xwin, lld-link) where it failed before, and the decoder's
    tests pass on Linux.
 
+   When the PR merges upstream, in whatever form, take upstream's version of
+   its files and re-apply Rift's commits on them, by subject: *Let the shared
+   runtime decode received video in pass-through*, *Keep a pass-through
+   connection's smoothing when it is configured again*, *webrtc-sys: let the
+   pass-through decoder link on Windows*, and items 10, 11, 14 and 15 below,
+   which change the PR's files too. Each of Rift's lines there is marked
+   `RIFT PATCH`, so a rebase that took the PR's side shows what went.
+
 6. **Gone: a pre-encoded H265 track sent where no real encoder lists H265.**
    This branch carried it from Nov 7 2026; `livekit` 0.10.1 does the same
    ([#1451](https://github.com/livekit/rust-sdks/pull/1451)), listing a
@@ -235,6 +243,23 @@ pass-through encoder's rate control. 0.3.49 does that itself and more
 ([#1511](https://github.com/livekit/rust-sdks/pull/1511)), so that change was
 dropped. The earlier branches are kept as the tags `rift-livekit-0.9.1` and
 `rift-livekit-0.9.5`, so commits pinned before each move still resolve.
+
+## The packaging branches
+
+Two other branches build what is published, and neither is this one plus
+packaging:
+
+- **`rift-crates`** publishes `joinrift-livekit` to crates.io for the Rust bot
+  SDK: `livekit` 0.10.1 with the stereo change alone, since a `livekit` built
+  from this branch needs this branch's `libwebrtc` and `webrtc-sys`.
+- **`rift-npm`** builds the Node bindings `@joinrift/rtc-ffi-bindings`, which
+  `@joinrift/rtc-node` depends on: `livekit-ffi` 0.12.83 (`livekit` 0.9.5) with
+  the stereo change alone.
+
+Each says why in its own `RIFT.md`. A published version's commit is tagged
+(`rift-crates-<version>`, `rift-npm-<version>`), so its source outlives the
+branch moving on. Never rebase either onto this branch: the bots would get
+the app's screen-share patches, untested.
 
 ## Using it
 

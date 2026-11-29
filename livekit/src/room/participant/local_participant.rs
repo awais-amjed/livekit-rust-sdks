@@ -179,6 +179,7 @@ impl LocalParticipant {
         super::update_info(&self.inner, &Participant::Local(self.clone()), info);
     }
 
+    // RIFT PATCH: keep the codecs the join response says the server takes.
     pub(crate) fn set_enabled_publish_codecs(&self, codecs: &[proto::Codec]) {
         *self.local.enabled_publish_codecs.write() =
             codecs.iter().map(|codec| codec.mime.to_lowercase()).collect();

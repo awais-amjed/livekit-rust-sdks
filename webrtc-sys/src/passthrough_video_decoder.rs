@@ -60,6 +60,7 @@ mod tests {
         }
     }
 
+    // RIFT PATCH: plain Rust rather than a bridge struct, and unpacked below.
     /// What one `Decode()` call produced. Plain Rust rather than a bridge
     /// struct: the C++ helper is compiled into every build, and MSVC links the
     /// Rust side of a `rust::Vec` of a bridge struct, which only a test build

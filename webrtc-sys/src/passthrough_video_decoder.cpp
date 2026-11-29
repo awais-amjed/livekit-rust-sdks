@@ -238,6 +238,8 @@ livekit::EncodedVideoCodec CodecForTest(std::string_view name) {
 
 }  // namespace
 
+// RIFT PATCH: eight numbers per decode rather than a rust::Vec of a bridge
+// struct, which MSVC cannot link outside a test build (see the header).
 rust::Vec<int64_t> passthrough_decode_for_test(
     rust::Str codec,
     rust::Slice<const uint8_t> script,

@@ -618,6 +618,7 @@ impl Room {
             pi.capabilities.iter().filter_map(|&c| ClientCapability::try_from(c).ok()).collect(),
         );
 
+        // RIFT PATCH: the codecs the server takes, read by enabled_publish_codecs.
         local_participant.set_enabled_publish_codecs(&join_response.enabled_publish_codecs);
 
         let dispatcher = Dispatcher::<RoomEvent>::default();
@@ -1881,6 +1882,7 @@ impl RoomSession {
         join_response: proto::JoinResponse,
         tx: oneshot::Sender<()>,
     ) {
+        // RIFT PATCH: a restarted signal may answer with other codecs.
         self.local_participant.set_enabled_publish_codecs(&join_response.enabled_publish_codecs);
         self.local_participant.update_info(join_response.participant.unwrap()); // The sid may have changed
 
