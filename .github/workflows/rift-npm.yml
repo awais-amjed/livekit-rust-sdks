@@ -220,8 +220,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p ../tarballs
-          for d in npm/*/; do cp ../LICENSE "$d"; (cd "$d" && pnpm pack --pack-destination ../../../tarballs); done
-          cp ../LICENSE .
+          for d in npm/*/; do cp ../LICENSE ../NOTICE "$d"; (cd "$d" && pnpm pack --pack-destination ../../../tarballs); done
+          cp ../LICENSE ../NOTICE .
           pnpm pack --pack-destination ../tarballs
           ls -l ../tarballs
           (cd ../tarballs && sha256sum *.tgz)

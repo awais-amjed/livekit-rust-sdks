@@ -6,7 +6,8 @@
   ],
   "main": "rtc-node.darwin-x64.node",
   "files": [
-    "rtc-node.darwin-x64.node"
+    "rtc-node.darwin-x64.node",
+    "NOTICE"
   ],
   "description": "LiveKit's RTC Node FFI bindings with stereo publishing, packaged for Rift (unofficial fork; internal to @joinrift/rtc-node)",
   "author": "LiveKit",

@@ -17,7 +17,8 @@
     "index.d.ts",
     "native.js",
     "native.d.ts",
-    "proto"
+    "proto",
+    "NOTICE"
   ],
   "napi": {
     "name": "rtc-node",

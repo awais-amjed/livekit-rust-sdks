@@ -6,7 +6,8 @@
   ],
   "main": "rtc-node.linux-x64-gnu.node",
   "files": [
-    "rtc-node.linux-x64-gnu.node"
+    "rtc-node.linux-x64-gnu.node",
+    "NOTICE"
   ],
   "description": "LiveKit's RTC Node FFI bindings with stereo publishing, packaged for Rift (unofficial fork; internal to @joinrift/rtc-node)",
   "author": "LiveKit",
