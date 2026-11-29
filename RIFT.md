@@ -30,8 +30,11 @@ audio, so this branch is the release commit plus the stereo change alone.
 
 Start a branch at LiveKit's release commit, cherry-pick the stereo change and
 the commit that renames the package, set the version to the release's, and
-publish `joinrift-livekit` from this branch.
+publish `joinrift-livekit` from this branch. Each published version's commit
+is tagged `rift-crates-<version>`; tag it before the branch moves, so the
+source of every published crate stays reachable.
 
-The SDKs are LiveKit's, under the Apache-2.0 licence in `LICENSE`. This is
+The SDKs are LiveKit's, under the Apache-2.0 licence in `LICENSE`, with
+LiveKit's `NOTICE`; the crate carries both. This is
 Rift's fork, not an official LiveKit release, and LiveKit has not reviewed or
 endorsed it. Each changed file marks what changed with `RIFT PATCH`.
