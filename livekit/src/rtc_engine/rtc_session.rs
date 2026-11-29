@@ -2100,7 +2100,12 @@ impl SessionInner {
                     // RIFT PATCH: High alone when asked for (h264_high). The
                     // server answers in its own order, constrained baseline
                     // ahead of High, so any other H264 offered would win.
-                    if options.h264_high && mime_type == "video/h264" {
+                    // Only a pre-encoded track: High is the pass-through's
+                    // alone, and raw frames handed to it encode nothing.
+                    if options.h264_high
+                        && options.video_encoder == VideoEncoderBackend::PreEncoded
+                        && mime_type == "video/h264"
+                    {
                         if codec
                             .sdp_fmtp_line
                             .as_ref()

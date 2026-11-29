@@ -167,7 +167,8 @@ pub struct TrackPublishOptions {
     /// RIFT PATCH: offer H264 in High profile and no other, for a
     /// pre-encoded track whose encoder makes High. The server picks
     /// constrained baseline whenever it is offered, so it is not; a server
-    /// without High then refuses the track.
+    /// without High then refuses the track. Ignored unless `video_encoder` is
+    /// `PreEncoded`: no other encoder makes High.
     pub h264_high: bool,
 }
 

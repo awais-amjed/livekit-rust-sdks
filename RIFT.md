@@ -40,7 +40,8 @@ needs. Everything else is upstream, unchanged.
      makes it the only H264 the transceiver offers: the server answers in its
      own order, constrained baseline first, so offered beside it High was
      never chosen. A server without High refuses such a track. Without the
-     option nothing changes.
+     option, or on a track that is not pre-encoded, the server's choice does
+     not change, though the offer lists High after baseline.
    - The decoder factory lists High too; its FFmpeg decoder plays it. The
      server settles a connection's codecs from its first video section, a
      receiving one the SDK adds up front, so without High there a High track
@@ -49,10 +50,11 @@ needs. Everything else is upstream, unchanged.
      WebRTC sends only a negotiated codec it finds there; baseline was there
      through the software encoder and High was not ("No video codecs in
      common", nothing sent). Since 0.10.1 upstream lists them for a codec no
-     real encoder has (item 6); this adds them for one a real encoder has too.
-     Its supported formats likewise list only one entry for such a codec, so
-     a pass-through format a listed codec lacks (High) is added there as well;
-     before 0.10.1 they listed every pass-through format of a listed codec.
+     real encoder has (item 6); this adds High for H264 when a real encoder
+     has H264, and nothing else, so a raw sender whose encoders fail still
+     stops there. Its supported formats likewise list only one entry for such
+     a codec, so High is added there as well; before 0.10.1 they listed every
+     pass-through format of a listed codec.
 
 5. **Pass-through decoding, taken from upstream before it is merged.** PR
    [#1515](https://github.com/livekit/rust-sdks/pull/1515) (open upstream,

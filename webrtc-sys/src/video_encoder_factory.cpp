@@ -202,6 +202,23 @@ bool IsSameCodecName(std::string_view a, std::string_view b) {
   return is_h265(a) && is_h265(b);
 }
 
+// RIFT PATCH: an H264 format of the pass-through's whose profile none of
+// [listed] has: High, which no real encoder lists (RIFT.md, item 4). Only
+// H264: another codec's pass-through format beside a listed one (HEVC beside
+// H265) would be a second entry for the same codec, and tagged for the
+// pass-through it would catch a raw sender whose real encoders all failed.
+bool IsUnlistedH264Profile(const std::vector<webrtc::SdpVideoFormat>& listed,
+                           size_t listed_count,
+                           const webrtc::SdpVideoFormat& format) {
+  if (!EqualsIgnoreAsciiCase(format.name, "H264")) {
+    return false;
+  }
+  return std::none_of(listed.begin(), listed.begin() + listed_count,
+                      [&](const webrtc::SdpVideoFormat& existing) {
+                        return existing.IsSameCodec(format);
+                      });
+}
+
 // The pass-through backend forwards pre-encoded bytes, so SDP profile
 // parameters do not constrain it: match it by codec name only. Real
 // encoder backends keep exact profile matching.
@@ -418,15 +435,9 @@ VideoEncoderFactory::InternalFactory::GetSupportedFormats() const {
         formats.push_back(format);
         continue;
       }
-      // RIFT PATCH: and a pass-through format of a listed codec that no
-      // listed format matches, profile and all: H264 High, which no real
-      // encoder lists. Without it High is never offered (RIFT.md, item 4).
-      const bool format_listed =
-          std::any_of(formats.begin(), formats.end(),
-                      [&](const webrtc::SdpVideoFormat& existing) {
-                        return existing.IsSameCodec(format);
-                      });
-      if (!format_listed) {
+      // RIFT PATCH: and H264 High, which no real encoder lists. Without it
+      // High is never offered (RIFT.md, item 4).
+      if (IsUnlistedH264Profile(formats, formats.size(), format)) {
         formats.push_back(format);
       }
     }
@@ -526,10 +537,11 @@ VideoEncoderFactory::InternalFactory::GetImplementations() const {
           });
       if (!codec_implemented) {
         formats.push_back(format);
-      } else {
-        // RIFT PATCH: and for a codec a real encoder has, the pass-through's
-        // own formats too, so one no real encoder lists (H264 High) can be
-        // sent: WebRTC sends only a negotiated codec it finds among these.
+      } else if (IsUnlistedH264Profile(formats, real_format_count, format)) {
+        // RIFT PATCH: and H264 High, which no real encoder implements, so a
+        // pre-encoded High track can be sent: WebRTC sends only a negotiated
+        // codec it finds among these. Every other format of a codec a real
+        // encoder has stays out, as upstream keeps it.
         formats.push_back(WithBackend(format, backend_factory.backend));
       }
     }
