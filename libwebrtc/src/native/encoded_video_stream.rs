@@ -53,7 +53,9 @@ pub struct NativeEncodedVideoStreamOptions {
     /// does, when it wants one, seeing [`ReceivedEncodedFrame::after_flush`].
     /// A reader that keeps falling behind can then ask less often, since the
     /// keyframe goes to every viewer of the stream and the reader would only
-    /// fall behind again. A gap in what arrives still asks at once.
+    /// fall behind again. A gap in what arrives still asks at once, a flush
+    /// before it or not.
+    // RIFT PATCH: added for Rift's watch, which skips to a keyframe itself.
     pub reader_asks_after_flush: bool,
 }
 
@@ -266,16 +268,20 @@ struct GapVerdict {
 /// stream id), a flushed backlog, or a stream that starts on a delta frame. A
 /// keyframe restores it. A keyframe is requested once per break, but for a
 /// flushed backlog only if [`Self::ask_after_flush`].
+// RIFT PATCH: `ask_after_flush`, and `asked` apart from `broken`: a flush the
+// reader answers itself leaves the chain broken with nothing asked, and a gap
+// that arrives after it must still ask.
 #[derive(Debug)]
 struct GapTracker {
     last: Option<(usize, u64)>,
     broken: bool,
+    asked: bool,
     ask_after_flush: bool,
 }
 
 impl GapTracker {
     fn new(ask_after_flush: bool) -> Self {
-        Self { last: None, broken: false, ask_after_flush }
+        Self { last: None, broken: false, asked: false, ask_after_flush }
     }
 
     fn observe(
@@ -293,11 +299,13 @@ impl GapTracker {
         self.last = Some((stream_id, sequence));
         if keyframe {
             self.broken = false;
+            self.asked = false;
             return GapVerdict { after_gap: false, request_keyframe: false };
         }
         let breaks = !continuous || flushed;
         let asks = !continuous || self.ask_after_flush;
-        let request_keyframe = breaks && asks && !self.broken;
+        let request_keyframe = breaks && asks && !self.asked;
+        self.asked |= request_keyframe;
         self.broken |= breaks;
         GapVerdict { after_gap: self.broken, request_keyframe }
     }
@@ -497,6 +505,18 @@ mod tests {
         assert_eq!(t.observe(1, 4, true, false), OK);
         // A gap in what arrives still asks.
         assert_eq!(t.observe(1, 6, false, false), GAP_REQUEST);
+    }
+
+    #[test]
+    fn a_gap_after_an_unasked_flush_still_asks() {
+        let mut t = GapTracker::new(false);
+        assert_eq!(t.observe(1, 0, true, false), OK);
+        // The flush is the reader's to ask about.
+        assert_eq!(t.observe(1, 1, false, true), GAP_HELD);
+        // A frame lost before the keyframe came is not: asked once.
+        assert_eq!(t.observe(1, 3, false, false), GAP_REQUEST);
+        assert_eq!(t.observe(1, 5, false, false), GAP_HELD);
+        assert_eq!(t.observe(1, 6, true, false), OK);
     }
 }
 
