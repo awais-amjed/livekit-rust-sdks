@@ -15,6 +15,10 @@
 name: WebRTC builds
 on:
   push:
+    # Rift: a push to this branch builds it (the fork's default branch has
+    # no copy of this workflow to dispatch).
+    branches:
+      - rift-webrtc-mac-lk
     tags:
       - "webrtc-*"
   workflow_dispatch:
