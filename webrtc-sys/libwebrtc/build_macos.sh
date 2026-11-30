@@ -112,6 +112,7 @@ gn gen "$OUTPUT_DIR" --root="src" \
   enable_stripping=true \
   rtc_enable_symbol_export=true \
   rtc_enable_objc_symbol_export=false \
+  rtc_objc_prefix=\"LK\" \
   rtc_include_dav1d_in_internal_decoder_factory = true \
   rtc_use_h264=true \
   rtc_use_h265=true \
