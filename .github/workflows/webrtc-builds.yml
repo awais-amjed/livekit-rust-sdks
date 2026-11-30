@@ -32,7 +32,7 @@ jobs:
           # Rift: only the Apple Silicon Mac build, with its Objective-C
           # classes prefixed (RIFT.md).
           - name: mac
-            os: macos-latest
+            os: macos-15
             cmd: ./build_macos.sh
             arch: arm64
 
@@ -62,7 +62,7 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
 
       - name: install setuptools (none-macOS)
-        if: ${{ matrix.target.os != 'macos-latest' }}
+        if: ${{ matrix.target.os != 'macos-15' }}
         run: |
           pip3 install setuptools # pkg_resources is sometimes not found?
 
@@ -73,11 +73,11 @@ jobs:
           sudo apt install -y ninja-build pkg-config openjdk-11-jdk
 
       - name: Select Xcode 26.0
-        if: ${{ matrix.target.os == 'macos-latest' }}
+        if: ${{ matrix.target.os == 'macos-15' }}
         run: sudo xcode-select --switch /Applications/Xcode_26.0.app/Contents/Developer
 
       - name: Install macos dependencies
-        if: ${{ matrix.target.os == 'macos-latest' }}
+        if: ${{ matrix.target.os == 'macos-15' }}
         run: brew install ninja
 
       - name: Install windows dependencies
