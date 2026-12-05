@@ -238,6 +238,22 @@ needs. Everything else is upstream, unchanged.
     after, the padding on the resend stream and no emptied packets reaching
     the viewer. Upstream still drops RTX at the time of writing.
 
+20. **`webrtc-sys`: on Apple, a frame buffer's calls into Objective-C drain
+    what they autorelease.** `native_buffer_to_platform_image_buffer` (a
+    decoded picture's pixel buffer) asks WebRTC's Objective-C side for the
+    buffer's wrapper, which comes back autoreleased, and so do the wrappers
+    `to_i420` makes converting a native buffer. A Rust thread has no pool of
+    its own, and the one the runtime gives it drains only when the thread
+    ends, which a thread reading a watched stream never does. Each decoded
+    picture's wrapper stayed alive with its IOSurface, and after about 16,000
+    pictures (six minutes at 45 a second) macOS made no more: the picture
+    froze and the app crashed (Rift on a Mac, Dec 4 2026). Both functions,
+    and the one making a native buffer from a pixel buffer, now run in a pool
+    of their own. Verified Dec 5 2026 on a Mac mini watching an H264 share
+    with Rift's own pool taken out: about 11,000 pictures in three
+    minutes, and 13 or 14 IOSurfaces throughout. That is the pixel buffer
+    path; `to_i420` on a native buffer was not driven.
+
 The branch on 0.9.1 also changed `webrtc-sys` so WebRTC trusts the
 pass-through encoder's rate control. 0.3.49 does that itself and more
 ([#1511](https://github.com/livekit/rust-sdks/pull/1511)), so that change was

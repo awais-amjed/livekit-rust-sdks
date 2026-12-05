@@ -69,8 +69,24 @@ unsigned int VideoFrameBuffer::height() const {
   return buffer_->height();
 }
 
+#ifdef __APPLE__
+// RIFT PATCH: the Objective-C runtime's pool, reachable from C++.
+extern "C" void* objc_autoreleasePoolPush(void);
+extern "C" void objc_autoreleasePoolPop(void* pool);
+#endif
+
 std::unique_ptr<I420Buffer> VideoFrameBuffer::to_i420() const {
+#ifdef __APPLE__
+  // RIFT PATCH: a native buffer is converted in Objective-C, which
+  // autoreleases its wrappers; drained here, as a Rust thread has no pool
+  // (see native_buffer_to_platform_image_buffer).
+  void* pool = objc_autoreleasePoolPush();
+  auto i420 = std::make_unique<I420Buffer>(buffer_->ToI420());
+  objc_autoreleasePoolPop(pool);
+  return i420;
+#else
   return std::make_unique<I420Buffer>(buffer_->ToI420());
+#endif
 }
 
 // const_cast is valid here because we take the ownership on the rust side
