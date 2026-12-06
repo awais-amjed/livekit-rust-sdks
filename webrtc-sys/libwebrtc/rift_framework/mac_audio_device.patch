@@ -1,0 +1,242 @@
+--- a/modules/audio_device/mac/audio_device_mac.cc
++++ b/modules/audio_device/mac/audio_device_mac.cc
+@@ -15,6 +15,7 @@
+ #include <sys/sysctl.h>  // sysctlbyname()
+ 
+ #include <algorithm>
++#include <cstddef>  // offsetof (Rift)
+ #include <memory>
+ #include <span>
+ #include <string_view>
+@@ -54,6 +55,67 @@
+ 
+ enum { MaxNumberDevices = 64 };
+ 
++// Rift: an IOProc runs every stream of its device, input and output, unless
++// told otherwise. So the speakers' IOProc on a device with a mic (a headset)
++// kept that mic running, and macOS showing it in use, after recording had
++// stopped. Each IOProc is switched to its own side's streams before it starts:
++// `other_scope` is the side it leaves off.
++static void RunOnlyOwnStreams(AudioDeviceID device,
++                              AudioDeviceIOProcID io_proc,
++                              AudioObjectPropertyScope other_scope) {
++  AudioObjectPropertyAddress address = {kAudioDevicePropertyIOProcStreamUsage,
++                                        other_scope,
++                                        kAudioObjectPropertyElementMain};
++  UInt32 size = 0;
++  if (AudioObjectGetPropertyDataSize(device, &address, 0, NULL, &size) !=
++          noErr ||
++      size < sizeof(AudioHardwareIOProcStreamUsage)) {
++    return;
++  }
++  AudioHardwareIOProcStreamUsage* usage =
++      static_cast<AudioHardwareIOProcStreamUsage*>(calloc(1, size));
++  if (usage == NULL) {
++    return;
++  }
++  // The streams the size has room for, given before the read as Apple's own
++  // code does: a driver that leaves the count alone would otherwise leave
++  // every stream on, and the mic running, without a word.
++  const UInt32 room = static_cast<UInt32>(
++      (size - offsetof(AudioHardwareIOProcStreamUsage, mStreamIsOn)) /
++      sizeof(UInt32));
++  usage->mIOProc = reinterpret_cast<void*>(io_proc);
++  usage->mNumberStreams = room;
++  if (AudioObjectGetPropertyData(device, &address, 0, NULL, &size, usage) ==
++      noErr) {
++    if (usage->mNumberStreams == 0 || usage->mNumberStreams > room) {
++      usage->mNumberStreams = room;
++    }
++    for (UInt32 i = 0; i < usage->mNumberStreams; i++) {
++      usage->mStreamIsOn[i] = 0;
++    }
++    OSStatus err =
++        AudioObjectSetPropertyData(device, &address, 0, NULL, size, usage);
++    if (err != noErr) {
++      RTC_LOG(LS_WARNING) << "Could not leave the other side's streams off: "
++                          << err;
++    }
++  }
++  free(usage);
++}
++
++// Rift: whether [device] is still there. Stopping a side waits up to 2 s for
++// its IOProc to see the stop, and a device that has gone runs no IOProc, so
++// on one that has gone the stop does not wait.
++static bool DeviceIsAlive(AudioDeviceID device, AudioObjectPropertyScope scope) {
++  AudioObjectPropertyAddress address = {kAudioDevicePropertyDeviceIsAlive,
++                                        scope, kAudioObjectPropertyElementMain};
++  UInt32 alive = 1;
++  UInt32 size = sizeof(alive);
++  OSStatus err =
++      AudioObjectGetPropertyData(device, &address, 0, NULL, &size, &alive);
++  return err != kAudioHardwareBadDeviceError && alive != 0;
++}
++
+ // CoreAudio errors are best interpreted as four character strings.
+ void AudioDeviceMac::logCAMsg(const LoggingSeverity sev,
+                               const char* msg,
+@@ -412,11 +474,9 @@
+     return -1;
+   }
+ 
+-  if (_inputDeviceID == _outputDeviceID) {
+-    _twoDevices = false;
+-  } else {
+-    _twoDevices = true;
+-  }
++  // Rift: each side always gets its own IOProc, on one device as on two, so
++  // the mic stops while the speakers play on (RunOnlyOwnStreams).
++  _twoDevices = true;
+ 
+   if (_mixerManager.OpenSpeaker(_outputDeviceID) == -1) {
+     return -1;
+@@ -468,11 +528,9 @@
+     return -1;
+   }
+ 
+-  if (_inputDeviceID == _outputDeviceID) {
+-    _twoDevices = false;
+-  } else {
+-    _twoDevices = true;
+-  }
++  // Rift: each side always gets its own IOProc, on one device as on two, so
++  // the mic stops while the speakers play on (RunOnlyOwnStreams).
++  _twoDevices = true;
+ 
+   if (_mixerManager.OpenMicrophone(_inputDeviceID) == -1) {
+     return -1;
+@@ -1065,6 +1123,8 @@
+   if (_twoDevices || !_recIsInitialized) {
+     WEBRTC_CA_RETURN_ON_ERR(AudioDeviceCreateIOProcID(
+         _outputDeviceID, deviceIOProc, this, &_deviceIOProcID));
++    RunOnlyOwnStreams(_outputDeviceID, _deviceIOProcID,
++                      kAudioDevicePropertyScopeInput);
+   }
+ 
+   _playIsInitialized = true;
+@@ -1257,6 +1317,8 @@
+   if (_twoDevices) {
+     WEBRTC_CA_RETURN_ON_ERR(AudioDeviceCreateIOProcID(
+         _inputDeviceID, inDeviceIOProc, this, &_inDeviceIOProcID));
++    RunOnlyOwnStreams(_inputDeviceID, _inDeviceIOProcID,
++                      kAudioDevicePropertyScopeOutput);
+   } else if (!_playIsInitialized) {
+     WEBRTC_CA_RETURN_ON_ERR(AudioDeviceCreateIOProcID(
+         _inputDeviceID, deviceIOProc, this, &_deviceIOProcID));
+@@ -1323,7 +1385,10 @@
+       _recording = false;
+       _doStopRec = true;  // Signal to io proc to stop audio device
+       mutex_.Unlock();    // Cannot be under lock, risk of deadlock
+-      if (!_stopEventRec.Wait(TimeDelta::Seconds(2))) {
++      if (!_stopEventRec.Wait(TimeDelta::Seconds(
++              DeviceIsAlive(_inputDeviceID, kAudioDevicePropertyScopeInput)
++                  ? 2
++                  : 0))) {
+         MutexLock lockScoped(&mutex_);
+         RTC_LOG(LS_WARNING) << "Timed out stopping the capture IOProc."
+                                "We may have failed to detect a device removal.";
+@@ -1465,7 +1530,10 @@
+     _playing = false;
+     _doStop = true;   // Signal to io proc to stop audio device
+     mutex_.Unlock();  // Cannot be under lock, risk of deadlock
+-    if (!_stopEvent.Wait(TimeDelta::Seconds(2))) {
++    if (!_stopEvent.Wait(TimeDelta::Seconds(
++            DeviceIsAlive(_outputDeviceID, kAudioDevicePropertyScopeOutput)
++                ? 2
++                : 0))) {
+       MutexLock lockScoped(&mutex_);
+       RTC_LOG(LS_WARNING) << "Timed out stopping the render IOProc."
+                              "We may have failed to detect a device removal.";
+@@ -1945,18 +2013,9 @@
+ 
+   if (SpeakerIsInitialized()) {
+     RTC_LOG(LS_WARNING) << "Default audio output device has changed";
+-    int32_t renderDeviceIsAlive = _renderDeviceIsAlive;
+-    bool wasPlaying = _playing && renderDeviceIsAlive == 1;
+-
+-    if (wasPlaying && _outputDeviceIsSpecified && _outputDeviceIndex == 0) {
+-
+-      StopPlayout();
+-
+-      // default is already selected _outputDeviceIndex(0)
+-      // re-init and start playout
+-      InitPlayout();
+-      StartPlayout();
+-    }
++    // Rift: the app moves the call (RiftCallRoute in flutter_webrtc), on
++    // WebRTC's worker thread. Restarting playout here as well, on CoreAudio's
++    // own thread, raced it: two restarts of one side at once.
+ 
+     // Notify default output device updated
+     if (audio_device_module_sink_) {
+@@ -1971,18 +2030,7 @@
+ 
+   if (MicrophoneIsInitialized()) {
+     RTC_LOG(LS_WARNING) << "Default audio input device has changed";
+-    int32_t captureDeviceIsAlive = _captureDeviceIsAlive;
+-    bool wasRecording = _recording && captureDeviceIsAlive == 1;
+-
+-    if (wasRecording && _inputDeviceIsSpecified && _inputDeviceIndex == 0) {
+-
+-      StopRecording();
+-
+-      // default is already selected _inputDeviceIndex(0)
+-      // re-init and start recording
+-      InitRecording();
+-      StartRecording();
+-    }
++    // Rift: the app moves the call, as for the output above.
+ 
+     // Notify default input device updated
+     if (audio_device_module_sink_) {
+@@ -2010,22 +2058,8 @@
+ 
+     if (err == kAudioHardwareBadDeviceError || deviceIsAlive == 0) {
+       RTC_LOG(LS_WARNING) << "Audio input device is not alive (probably removed) deviceID: " << _inputDeviceID;
+-      //AtomicSet32(&_captureDeviceIsAlive, 0);
+-
+-      // Logic to switch to default device (if exists)
+-      // when the current device is not alive anymore
+-      int32_t captureDeviceIsAlive = _captureDeviceIsAlive;
+-      bool wasRecording = _recording && captureDeviceIsAlive == 1;
+-
+-      StopRecording();
+-
+-      // was playing & default device exists
+-      if (wasRecording && SetRecordingDevice(0) == 0) {
+-        InitRecording();
+-        StartRecording();
+-      } else {
+-        _mixerManager.CloseMicrophone();
+-      }
++      // Rift: the app moves the call to the default, as for a default
++      // change (HandleDefaultOutputDeviceChange).
+ 
+       // Notify input device removed
+       if (audio_device_module_sink_) {
+@@ -2049,22 +2083,8 @@
+ 
+     if (err == kAudioHardwareBadDeviceError || deviceIsAlive == 0) {
+       RTC_LOG(LS_WARNING) << "Audio output device is not alive (probably removed) deviceID: " << _outputDeviceID;
+-      // AtomicSet32(&_renderDeviceIsAlive, 0); // StopPlayout() does this
+-
+-      // Logic to switch to default device (if exists)
+-      // when the current device is not alive anymore
+-      int32_t renderDeviceIsAlive = _renderDeviceIsAlive;
+-      bool wasPlaying = _playing && renderDeviceIsAlive == 1;
+-
+-      StopPlayout();
+-
+-      // was playing & default device exists
+-      if (wasPlaying && SetPlayoutDevice(0) == 0) {
+-        InitPlayout();
+-        StartPlayout();
+-      } else {
+-        _mixerManager.CloseSpeaker();
+-      }
++      // Rift: the app moves the call to the default, as for a default
++      // change (HandleDefaultOutputDeviceChange).
+ 
+       // Notify output device removed
+       if (audio_device_module_sink_) {

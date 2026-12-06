@@ -4,7 +4,7 @@
 # webrtc-sdk's own build of 150.7871.04, for the macOS arm64 slice only: the
 # same webrtc-sdk/webrtc commit (webrtc-build's VERSION for that release) and
 # the same GN arguments (webrtc-build's apple/xcframework.sh), with one patch,
-# mac_mic_own_ioproc.patch.
+# mac_audio_device.patch.
 #
 # Usage: build.sh WORK_DIR. Leaves WORK_DIR/WebRTC.xcframework.zip.
 set -euo pipefail
@@ -35,8 +35,8 @@ GCLIENT
 gclient sync -D --no-history --jobs=8
 
 cd src
-git apply --check "$HERE/mac_mic_own_ioproc.patch"
-git apply "$HERE/mac_mic_own_ioproc.patch"
+git apply --check "$HERE/mac_audio_device.patch"
+git apply "$HERE/mac_audio_device.patch"
 git diff --stat
 
 ARGS='
