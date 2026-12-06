@@ -1,0 +1,95 @@
+--- a/modules/audio_device/mac/audio_device_mac.cc
++++ b/modules/audio_device/mac/audio_device_mac.cc
+@@ -54,6 +54,44 @@
+ 
+ enum { MaxNumberDevices = 64 };
+ 
++// Rift: an IOProc runs every stream of its device, input and output, unless
++// told otherwise. So the speakers' IOProc on a device with a mic (a headset)
++// kept that mic running, and macOS showing it in use, after recording had
++// stopped. Each IOProc is switched to its own side's streams before it starts:
++// `other_scope` is the side it leaves off.
++static void RunOnlyOwnStreams(AudioDeviceID device,
++                              AudioDeviceIOProcID io_proc,
++                              AudioObjectPropertyScope other_scope) {
++  AudioObjectPropertyAddress address = {kAudioDevicePropertyIOProcStreamUsage,
++                                        other_scope,
++                                        kAudioObjectPropertyElementMain};
++  UInt32 size = 0;
++  if (AudioObjectGetPropertyDataSize(device, &address, 0, NULL, &size) !=
++          noErr ||
++      size < sizeof(AudioHardwareIOProcStreamUsage)) {
++    return;
++  }
++  AudioHardwareIOProcStreamUsage* usage =
++      static_cast<AudioHardwareIOProcStreamUsage*>(calloc(1, size));
++  if (usage == NULL) {
++    return;
++  }
++  usage->mIOProc = reinterpret_cast<void*>(io_proc);
++  if (AudioObjectGetPropertyData(device, &address, 0, NULL, &size, usage) ==
++      noErr) {
++    for (UInt32 i = 0; i < usage->mNumberStreams; i++) {
++      usage->mStreamIsOn[i] = 0;
++    }
++    OSStatus err =
++        AudioObjectSetPropertyData(device, &address, 0, NULL, size, usage);
++    if (err != noErr) {
++      RTC_LOG(LS_WARNING) << "Could not leave the other side's streams off: "
++                          << err;
++    }
++  }
++  free(usage);
++}
++
+ // CoreAudio errors are best interpreted as four character strings.
+ void AudioDeviceMac::logCAMsg(const LoggingSeverity sev,
+                               const char* msg,
+@@ -412,11 +450,9 @@
+     return -1;
+   }
+ 
+-  if (_inputDeviceID == _outputDeviceID) {
+-    _twoDevices = false;
+-  } else {
+-    _twoDevices = true;
+-  }
++  // Rift: each side always gets its own IOProc, on one device as on two, so
++  // the mic stops while the speakers play on (RunOnlyOwnStreams).
++  _twoDevices = true;
+ 
+   if (_mixerManager.OpenSpeaker(_outputDeviceID) == -1) {
+     return -1;
+@@ -468,11 +504,9 @@
+     return -1;
+   }
+ 
+-  if (_inputDeviceID == _outputDeviceID) {
+-    _twoDevices = false;
+-  } else {
+-    _twoDevices = true;
+-  }
++  // Rift: each side always gets its own IOProc, on one device as on two, so
++  // the mic stops while the speakers play on (RunOnlyOwnStreams).
++  _twoDevices = true;
+ 
+   if (_mixerManager.OpenMicrophone(_inputDeviceID) == -1) {
+     return -1;
+@@ -1065,6 +1099,8 @@
+   if (_twoDevices || !_recIsInitialized) {
+     WEBRTC_CA_RETURN_ON_ERR(AudioDeviceCreateIOProcID(
+         _outputDeviceID, deviceIOProc, this, &_deviceIOProcID));
++    RunOnlyOwnStreams(_outputDeviceID, _deviceIOProcID,
++                      kAudioDevicePropertyScopeInput);
+   }
+ 
+   _playIsInitialized = true;
+@@ -1257,6 +1293,8 @@
+   if (_twoDevices) {
+     WEBRTC_CA_RETURN_ON_ERR(AudioDeviceCreateIOProcID(
+         _inputDeviceID, inDeviceIOProc, this, &_inDeviceIOProcID));
++    RunOnlyOwnStreams(_inputDeviceID, _inDeviceIOProcID,
++                      kAudioDevicePropertyScopeOutput);
+   } else if (!_playIsInitialized) {
+     WEBRTC_CA_RETURN_ON_ERR(AudioDeviceCreateIOProcID(
+         _inputDeviceID, deviceIOProc, this, &_deviceIOProcID));

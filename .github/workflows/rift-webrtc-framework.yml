@@ -1,0 +1,33 @@
+# Rift: WebRTC.framework for flutter_webrtc on Apple Silicon Macs, built on a
+# push to this branch (RIFT.md). The zip is a workflow artifact.
+name: Rift WebRTC.framework
+on:
+  push:
+    branches:
+      - rift-webrtc-mac-framework
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build WebRTC.framework (macOS arm64)
+    # webrtc-sdk's own build runs here, with Xcode 26.0.
+    runs-on: macos-26
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+
+      - name: Select Xcode 26.0
+        run: sudo xcode-select --switch /Applications/Xcode_26.0.app/Contents/Developer
+
+      - name: Install ninja
+        run: brew install ninja
+
+      - name: Build
+        run: webrtc-sys/libwebrtc/rift_framework/build.sh "${{ runner.temp }}/framework"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: rift-WebRTC.xcframework
+          path: ${{ runner.temp }}/framework/WebRTC.xcframework.zip
