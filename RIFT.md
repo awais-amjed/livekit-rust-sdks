@@ -254,6 +254,19 @@ needs. Everything else is upstream, unchanged.
     minutes, and 13 or 14 IOSurfaces throughout. That is the pixel buffer
     path; `to_i420` on a native buffer was not driven.
 
+21. **`libwebrtc`: a stats report that is not JSON fails that read, instead
+    of aborting.** WebRTC writes a stats report's fractional values with
+    `snprintf`, in the C library's number format, so where that has a
+    decimal comma (Brazilian Portuguese, German, French) `1.25` comes out as
+    `1,25` and the report is not JSON. The sender's, receiver's and
+    connection's `get_stats` unwrapped the parse inside WebRTC's callback,
+    where a panic cannot unwind, so the process aborted: a Rift user on
+    Linux with pt_BR numbers crashed on every screen share (reported Dec 11
+    2026, reproduced Dec 12 with `LC_NUMERIC=pt_BR.UTF-8`). The parse is now
+    `parse_stats_report`, which returns `RtcErrorType::Internal`. Rift also
+    keeps its number format in C on Linux, so the reports parse; this is
+    for whatever else gets there.
+
 The branch on 0.9.1 also changed `webrtc-sys` so WebRTC trusts the
 pass-through encoder's rate control. 0.3.49 does that itself and more
 ([#1511](https://github.com/livekit/rust-sdks/pull/1511)), so that change was

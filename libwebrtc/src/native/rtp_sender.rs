@@ -44,14 +44,9 @@ impl RtpSender {
         self.sys_handle.get_stats(ctx, |ctx, stats| {
             let tx = ctx.0.downcast::<oneshot::Sender<Result<Vec<RtcStats>, RtcError>>>().unwrap();
 
-            if stats.is_empty() {
-                let _ = tx.send(Ok(vec![]));
-                return;
-            }
-
-            // Unwrap because it should not happens
-            let vec = serde_json::from_str(&stats).unwrap();
-            let _ = tx.send(Ok(vec));
+            // RIFT PATCH: a report that is not JSON fails this read; an
+            // unwrap here aborted the process (stats_report.rs).
+            let _ = tx.send(super::stats_report::parse_stats_report(&stats));
         });
 
         rx.await.map_err(|_| RtcError {

@@ -36,6 +36,8 @@ pub mod rtp_receiver;
 pub mod rtp_sender;
 pub mod rtp_transceiver;
 pub mod session_description;
+// RIFT PATCH: reads a stats report without panicking.
+pub(crate) mod stats_report;
 pub mod video_frame;
 pub mod video_source;
 pub mod video_stream;
