@@ -2,8 +2,9 @@
 
 LiveKit's Rust SDKs at the commit that released `livekit` 0.10.1, `libwebrtc`
 0.4.0 and `webrtc-sys` 0.3.53 (`88705b15`), with the one change the
-[Rift](https://joinrift.app) bot SDK needs, packaged for crates.io. Everything
-else is upstream, unchanged.
+[Nightbarn](https://nightbarn.app) bot SDK needs, packaged for crates.io. Everything
+else is upstream, unchanged. Nightbarn was called Rift until
+December 2026; the branches and packages here keep the old name.
 
 1. **`livekit`: a two-channel audio track is published in stereo.** The server
    writes `stereo=1` into its answer only when `AddTrackRequest` lists
@@ -20,7 +21,7 @@ released them.
 
 ## Why not all of `rift`
 
-The `rift` branch carries this change too, and others the Rift app needs for
+The `rift` branch carries this change too, and others the Nightbarn app needs for
 screen sharing. Since livekit 0.10.1 some of those change `libwebrtc` and
 `webrtc-sys` as well as `livekit`, so a `livekit` built from `rift` no longer
 compiles against LiveKit's released `libwebrtc`. A bot only publishes and hears
@@ -36,5 +37,5 @@ source of every published crate stays reachable.
 
 The SDKs are LiveKit's, under the Apache-2.0 licence in `LICENSE`, with
 LiveKit's `NOTICE`; the crate carries both. This is
-Rift's fork, not an official LiveKit release, and LiveKit has not reviewed or
+Nightbarn's fork, not an official LiveKit release, and LiveKit has not reviewed or
 endorsed it. Each changed file marks what changed with `RIFT PATCH`.

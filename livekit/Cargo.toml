@@ -5,9 +5,9 @@ name = "joinrift-livekit"
 version = "0.10.1"
 edition.workspace = true
 license.workspace = true
-description = "LiveKit's Rust client SDK 0.10.1 with stereo publishing, packaged for Rift (unofficial fork)"
+description = "LiveKit's Rust client SDK 0.10.1 with stereo publishing, packaged for Nightbarn (unofficial fork)"
 repository = "https://github.com/awais-amjed/livekit-rust-sdks"
-homepage = "https://joinrift.app"
+homepage = "https://nightbarn.app"
 readme = "CRATE_README.md"
 
 [lib]
