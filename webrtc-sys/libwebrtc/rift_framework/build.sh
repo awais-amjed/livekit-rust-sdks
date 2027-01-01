@@ -1,15 +1,15 @@
 #!/bin/bash
 # Rift: WebRTC.framework for flutter_webrtc on Apple Silicon Macs (RIFT.md).
 #
-# webrtc-sdk's own build of 150.7871.04, for the macOS arm64 slice only: the
+# webrtc-sdk's own build of 150.7871.10, for the macOS arm64 slice only: the
 # same webrtc-sdk/webrtc commit (webrtc-build's VERSION for that release) and
-# the same GN arguments (webrtc-build's apple/xcframework.sh), with one patch,
+# the same GN arguments (webrtc-build's scripts/build.py), with one patch,
 # mac_audio_device.patch.
 #
 # Usage: build.sh WORK_DIR. Leaves WORK_DIR/WebRTC.xcframework.zip.
 set -euo pipefail
 
-COMMIT=a545de45259b47dfac5f3635863e47cb601f1bb2
+COMMIT=45da21b2e48019b9b7c4ef158e73aad7cfb7793e
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="$(mkdir -p "$1" && cd "$1" && pwd)"
 OUT="$WORK/out/macOS-arm64"

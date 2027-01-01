@@ -1,7 +1,7 @@
 # Branch rift-webrtc-mac-framework
 
 `WebRTC.framework` for flutter_webrtc on Apple Silicon Macs: webrtc-sdk's
-150.7871.04 (the build Rift's flutter_webrtc otherwise downloads from
+150.7871.10 (the build Rift's flutter_webrtc otherwise downloads from
 webrtc-sdk/Specs), macOS arm64 only, built from the same webrtc-sdk/webrtc
 commit with the same GN arguments, plus one patch. It has nothing to do with
 the Rust SDK; it sits on this fork beside `rift-webrtc-mac-lk` (below), whose
