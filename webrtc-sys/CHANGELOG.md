@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.4.2
+
+### Patch Changes
+
+- Fix `NativeBuffer::get_cv_pixel_buffer` on macOS and iOS keeping every pixel buffer it returned alive until the calling thread exited, which made a renderer that reads every frame on one thread hold all of them. - [#1763](https://github.com/livekit/rust-sdks/pull/1763) ([@hiroshihorie](https://github.com/hiroshihorie))
+
+## 0.4.1
+
+### Patch Changes
+
+- Allow a `KeyProvider` key ring of up to 256 keys again, so key index 255 can be set and read, as in the JavaScript SDK and LiveKit's WebRTC fork. - [#1779](https://github.com/livekit/rust-sdks/pull/1779) ([@NabiBukhsh-AI](https://github.com/NabiBukhsh-AI))
+- Register the libwebrtc log sink at `LS_INFO` instead of `LS_VERBOSE`, so dcSCTP no longer hex-dumps every SCTP packet into a log line that is then dropped. - [#1816](https://github.com/livekit/rust-sdks/pull/1816) ([@pablovela5620](https://github.com/pablovela5620))
+
+## 0.4.0
+
+### Minor Changes
+
+- Negotiate FlexFEC for every published video track and choose send-side protection per track with a mode (disabled, adaptive, fixed, or minimum) and a level (low, medium, or high) that mirror `FECProtection` in the LiveKit protocol, applied through the new `RtpParameters::fec_protection` sender policy; simulcast tracks do not negotiate FlexFEC. - [#1424](https://github.com/livekit/rust-sdks/pull/1424) ([@chenosaurus](https://github.com/chenosaurus))
+
 ## [Unreleased]
 
 ## [0.3.23](https://github.com/livekit/rust-sdks/compare/rust-sdks/webrtc-sys@0.3.22...rust-sdks/webrtc-sys@0.3.23) - 2026-02-16
@@ -165,6 +184,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - bump libwebrtc to m125
+## 0.3.55 (2026-11-18)
+
+### Fixes
+
+- Fix Objective-C linking - #1394 (@ladvoc)
+- Fix a debug-build abort when a data channel receives an empty message.
+- Fix an intermittent abort on Windows when a webrtc-sys call reports an error to Rust. The prebuilt libwebrtc is compiled with `_HAS_EXCEPTIONS=0`, and the build script copies that define onto this crate, so MSVC's `std::runtime_error(const std::string&)` kept only a pointer to the temporary message instead of copying it. `what()` then dangled while the exception unwound and cxx read freed memory to build the Rust `Err`. Error messages are now owned by the thrown exception.
+
+## 0.3.54 (2026-11-13)
+
+### Fixes
+
+- Handle out-of-range key indices gracefully in `KeyProvider` and clamp `key_ring_size` to valid bounds.
+
 ## 0.3.53 (2026-11-04)
 
 ### Fixes

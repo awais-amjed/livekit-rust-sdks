@@ -38,11 +38,9 @@ std::unique_ptr<VideoFrameBuffer> new_native_buffer_from_platform_image_buffer(
 CVPixelBufferRef native_buffer_to_platform_image_buffer(
     const std::unique_ptr<VideoFrameBuffer> &buffer
 ) {
-    // RIFT PATCH: NativeToObjCVideoFrameBuffer hands its answer back
-    // autoreleased, and a Rust thread has no pool to drain it until the thread
-    // ends. A thread reading a watched stream never does, so every decoded
-    // picture's wrapper stayed alive, holding its IOSurface. The pixel buffer
-    // returned is the native buffer's own, alive while it is.
+    // The wrapper comes back autoreleased. Callers run on threads without a pool, where it
+    // would keep the pixel buffer alive until the thread exits. The native buffer holds its own
+    // reference, so the returned pointer stays valid after the pool drains.
     @autoreleasepool {
         id<RTC_OBJC_TYPE(RTCVideoFrameBuffer)> rtc_pixel_buffer = webrtc::NativeToObjCVideoFrameBuffer(buffer->get());
 

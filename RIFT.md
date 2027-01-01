@@ -1,7 +1,7 @@
 # The `rift` branch
 
-LiveKit's Rust SDKs at the commit that released `livekit` 0.10.1,
-`libwebrtc` 0.4.0 and `webrtc-sys` 0.3.53 (`88705b15`), with the changes [Nightbarn](https://nightbarn.app)
+LiveKit's Rust SDKs at the commit that released `livekit` 0.15.0,
+`libwebrtc` 0.5.2 and `webrtc-sys` 0.4.2 (`3e9c6ef2`), with the changes [Nightbarn](https://nightbarn.app)
 needs. Everything else is upstream, unchanged. Nightbarn was called Rift until
 December 2026; the branches and packages here keep the old name.
 
@@ -117,19 +117,10 @@ December 2026; the branches and packages here keep the old name.
    go out at 5 Mbps, which a slow upload loses. It can go when the server repeats
    H265's parameters as it does H264's.
 
-9. **`livekit`: a closed room lets go of its remote participants**, taken
-   from upstream before Nightbarn moves to its release: PR
-   [#1654](https://github.com/livekit/rust-sdks/pull/1654) (`livekit` 0.11.0),
-   cherry-picked unchanged. Each remote publication held callbacks that held
-   its own participant and the room's engine, and `close` never cleared the
-   participants, so a room closed while anyone else had a track published
-   kept the shared runtime alive for the rest of the process: its network,
-   signaling and worker threads, a frame cryptor's thread when encrypted, and
-   the synthetic audio device ticking every 10 ms. Nightbarn on Windows woke about
-   480 more times a second after every call it had watched a share in (seen
-   Nov 17 2026). Verified Nov 18 2026 against livekit-server, by Nightbarn's
-   `live_watch_leaves_nothing_running_after_the_call`: those threads were
-   still there after the close before, and gone after.
+9. **Gone: a closed room lets go of its remote participants.** Taken from
+   upstream ([#1654](https://github.com/livekit/rust-sdks/pull/1654)) on Nov 18
+   2026, before the release that has it, `livekit` 0.11.0. Nightbarn's
+   `live_watch_leaves_nothing_running_after_the_call` is the test for it.
 
 10. **`webrtc-sys`: a pre-encoded frame waits for the one before it to be
     taken.** libwebrtc's encoder thread drops the older of two frames queued
@@ -222,38 +213,24 @@ December 2026; the branches and packages here keep the old name.
     still an error. Verified Nov 19 2026 with Nightbarn's
     `live_gpu_screen_share_rate_climb` on Linux: no error in 6 stops.
 
-19. **`livekit`: a published video track offers RTX.** The codec list the
-    session hands `set_codec_preferences` kept only the chosen codec, so the
-    offer had no `rtx` and the track no resend stream. libwebrtc then sends
-    its padding and bandwidth probes on the media stream itself, as
-    padding-only packets. The server drops these when they arrive in order and
-    forwards them, emptied, when they arrive late; a viewer's H265 packet
-    buffer (`H26xPacketBuffer::InsertPadding`) takes enough late ones to lose
-    track of the stream and assembles nothing until the next keyframe, about
-    3 s. Seen as freezes every few seconds on a friend's H265 share over a
-    line that reorders packets; JavaScript's SDK keeps every codec and was
-    never affected. The list now ends with RTX, and libwebrtc keeps the RTX
-    of the codec chosen. Verified Nov 24 2026 with Nightbarn's
-    `live_gpu_watch_h265_recorded_stream` over a sender that delivers 30% of
-    its packets up to 3 places late: 10 s with no picture in 60 before, none
-    after, the padding on the resend stream and no emptied packets reaching
-    the viewer. Upstream still drops RTX at the time of writing.
+19. **`livekit`: RTX is never offered alone.** Upstream keeps RTX in a
+   published video track's codec list since `livekit` 0.13. This branch did
+   from Nov 24 2026: without it libwebrtc sends its padding and probes on the
+   media stream itself, and late ones froze an H265 viewer until the next
+   keyframe (Nightbarn's `live_gpu_watch_h265_recorded_stream`, over a sender
+   that delivers 30% of its packets up to 3 places late). What is left is a
+   guard: where no codec of the track's is found the list stays empty, since
+   libwebrtc refuses one that holds RTX and nothing else.
 
-20. **`webrtc-sys`: on Apple, a frame buffer's calls into Objective-C drain
-    what they autorelease.** `native_buffer_to_platform_image_buffer` (a
-    decoded picture's pixel buffer) asks WebRTC's Objective-C side for the
-    buffer's wrapper, which comes back autoreleased, and so do the wrappers
-    `to_i420` makes converting a native buffer. A Rust thread has no pool of
-    its own, and the one the runtime gives it drains only when the thread
-    ends, which a thread reading a watched stream never does. Each decoded
-    picture's wrapper stayed alive with its IOSurface, and after about 16,000
-    pictures (six minutes at 45 a second) macOS made no more: the picture
-    froze and the app crashed (Nightbarn on a Mac, Dec 4 2026). Both functions,
-    and the one making a native buffer from a pixel buffer, now run in a pool
-    of their own. Verified Dec 5 2026 on a Mac mini watching an H264 share
-    with Nightbarn's own pool taken out: about 11,000 pictures in three
-    minutes, and 13 or 14 IOSurfaces throughout. That is the pixel buffer
-    path; `to_i420` on a native buffer was not driven.
+20. **`webrtc-sys`: on Apple, making and converting a frame buffer drains what
+   it autoreleases.** WebRTC's Objective-C side hands its wrappers back
+   autoreleased, and a Rust thread has no pool of its own but the one that
+   drains when the thread ends, which a thread reading a watched stream never
+   does. After about 16,000 pictures macOS made no more IOSurfaces and the app
+   crashed (Nightbarn on a Mac, Dec 4 2026). `livekit` 0.15.0's `webrtc-sys`
+   has the same pool in `native_buffer_to_platform_image_buffer`; this keeps
+   it in `to_i420` on a native buffer and in the function making a native
+   buffer from a pixel buffer. Neither of those two was driven.
 
 21. **`libwebrtc`: a stats report that is not JSON fails that read, instead
     of aborting.** WebRTC writes a stats report's fractional values with
@@ -271,8 +248,8 @@ December 2026; the branches and packages here keep the old name.
 The branch on 0.9.1 also changed `webrtc-sys` so WebRTC trusts the
 pass-through encoder's rate control. 0.3.49 does that itself and more
 ([#1511](https://github.com/livekit/rust-sdks/pull/1511)), so that change was
-dropped. The earlier branches are kept as the tags `rift-livekit-0.9.1` and
-`rift-livekit-0.9.5`, so commits pinned before each move still resolve.
+dropped. The earlier branches are kept as the tags `rift-livekit-0.9.1`,
+`rift-livekit-0.9.5` and `rift-livekit-0.10.1`, so commits pinned before each move still resolve.
 
 ## The packaging branches
 
@@ -306,7 +283,8 @@ the same commit, so they always match.
 ## When it goes
 
 Each change goes when a LiveKit release has it, or an equivalent. Until then,
-moving to a newer release means rebasing this branch onto its release commit.
+moving to a newer release means merging its release commit into this branch
+(0.15.0), or rebasing onto it (0.10.1 and before).
 
 The SDKs are LiveKit's, under the Apache-2.0 licence in `LICENSE`. This is
 Nightbarn's fork, not an official LiveKit release, and LiveKit has not reviewed or
