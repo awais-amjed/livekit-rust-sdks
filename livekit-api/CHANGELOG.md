@@ -7,6 +7,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## 0.11.0 (2026-11-18)
+
+### Breaking Changes
+
+- Upgrade to the breaking `livekit-protocol` release that moves the submodule to `538dd3f0`: `livekit-api`'s own method signatures are unchanged and its two request literals fill the new `UpdateStreamRequest` and `TransferSipParticipantRequest` fields with defaults, but the protocol types it exposes publicly change with it (for example `EgressOutput::Stream(proto::StreamOutput)` now carries `destinations` and `StreamOutput` no longer derives `Eq` and `Hash`), so callers that destructure or construct those payloads, or that pass values from an older `livekit-protocol`, need to update.
+
+### Features
+
+- Add `RoomOptions::publish_tracks`, a list of tracks and their publish options published while connecting and sent with the join request in single peer connection mode to save the round trips of a separate `AddTrackRequest` and SDP negotiation; `livekit-signaling`'s `SignalClient::connect` now takes an `InitialPublish` instead of a bare publisher offer, and `RtcEngine::connect` takes the tracks to publish with the join. Local tracks now keep the WebRTC runtime that created them alive, so tracks created before connecting stay usable in the room; call `enable_zero_playout_delay` before creating local tracks, since it fails once the runtime is active. Publishing a track now fails as soon as the server refuses it instead of after the publish timeout, and a track muted before or while it is published stays muted instead of being re-enabled.
+
+### Fixes
+
+- Preserve all seven framework task states and absent versus empty task names in thread listings, retaining typed status filters.
+- AgentDB wire errors carry a numeric code with its name and description, and Hello carries the client version.
+- Allow LiveKitApi to reuse a caller-supplied HTTP client so services share its TLS configuration and connection pool.
+
+## 0.10.2 (2026-11-13)
+
+### Fixes
+
+- Scope agent database access to a thread or a database: `AgentThreadGrants` gains `sql`, and the new `agentDatabase` claim (`AgentDatabaseGrants`) grants `read`, `write` and `delete` on listed databases plus project-wide `create` and `list`. `AgentGrants::database_admin` is removed, and `DatabaseClient` signs each call with only the grant it needs. A thread's database id is its thread id, so `Thread::database_id` is gone.
+- Add an opt-in decoded HTTP response limit, used by telemetry export, that reports an oversized response as the new `TransportError::ResponseTooLarge` variant. Code that matches `TransportError` exhaustively, in Rust or in the generated Swift and Kotlin bindings, needs a case for it.
+- Report the .NET SDK as `ClientInfo.SDK.DOTNET` in the join request. The `dotnet` SDK name fell through to `UNKNOWN` on the single peer connection path. - #1669 (@MaxHeimbrock)
+
+## 0.10.1 (2026-11-04)
+
+### Fixes
+
+- livekit-signaling: end a session for good through a cancellation token - #1589 (@lukasIO)
+- livekit-signaling: fix teardown gaps on requested close and response timeout - #1568 (@lukasIO)
+
+## 0.10.0 (2026-10-28)
+
+### Breaking Changes
+
+- Add `ObservabilityGrants` and `AccessToken::with_observability_grants`, so Rust services can mint tokens that publish observability data.
+
+### Features
+
+- Create the well-known data channels as negotiated (fixed IDs) when the server supports it (protocol 18), saving the data channel open handshake round trip. Falls back to in-band channels against older servers.
+
+### Fixes
+
+- Add `InferenceGrants` and `AccessToken::with_inference_grants`, so Rust services can mint tokens for LiveKit Inference.
+- livekit-signaling: add an opt-out for region failover in connect - #1567 (@lukasIO)
+- livekit-signaling: let callers set the advertised protocol and capabilities - #1569 (@lukasIO)
+- Remove the `use_legacy_data_streams` migration flag. The FFI `RoomDataStreamOptions.use_legacy_client_implementation` field is now deprecated and ignored, and the hidden `RoomDataStreamOptions::with_legacy_client_implementation` builder and the hidden `SignalOptions::use_legacy_data_streams` field are gone; clients always advertise data streams v2 support.
+
 ## 0.9.1 (2026-10-20)
 
 ### Fixes

@@ -1,7 +1,7 @@
 # Branch rift-webrtc-mac-lk
 
 LiveKit's libwebrtc for Apple Silicon Macs, exactly as LiveKit's release
-`webrtc-a545de4` (webrtc-sdk/webrtc at a545de45, this branch's base is the
+`webrtc-a6e4448` (webrtc-sdk/webrtc at a6e44487, this branch's base is the
 rust-sdks commit that tag was cut from), with one change: its Objective-C
 classes carry the prefix `LK` (`rtc_objc_prefix`), as in LiveKit's Swift SDK.
 
