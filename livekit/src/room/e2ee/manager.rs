@@ -187,7 +187,9 @@ impl E2eeManager {
             None
         };
 
-        if !self.initialized() || publication.encryption_type() == EncryptionType::None {
+        // RIFT PATCH: whether to encrypt is this side's choice. The publication's
+        // type is the server's answer, and "none" would send the track in the clear.
+        if !self.initialized() {
             return;
         }
 

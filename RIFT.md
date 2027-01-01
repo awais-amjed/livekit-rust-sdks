@@ -249,6 +249,15 @@ December 2026; the branches and packages here keep the old name.
     keeps its number format in C on Linux, so the reports parse; this is
     for whatever else gets there.
 
+22. **`livekit`: a local track is encrypted whatever the server answers.**
+    `E2eeManager::on_local_track_published` skipped the frame cryptor when the
+    publication's encryption type was none, and that type is the server's
+    answer to the publish. A call server changed to answer "none" got the
+    track in the clear. Now a room with encryption set up encrypts every track
+    it publishes (found in review, Jan 1 2027; the app's `livekit_client` has
+    the same change, its patch 24). What is received is still opened by the
+    type the server gives.
+
 The branch on 0.9.1 also changed `webrtc-sys` so WebRTC trusts the
 pass-through encoder's rate control. 0.3.49 does that itself and more
 ([#1511](https://github.com/livekit/rust-sdks/pull/1511)), so that change was
