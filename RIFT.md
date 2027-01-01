@@ -116,6 +116,10 @@ December 2026; the branches and packages here keep the old name.
    into the answer's H265 too, capped at 1 Mbps: from 3 Mbps up the first probes
    go out at 5 Mbps, which a slow upload loses. It can go when the server repeats
    H265's parameters as it does H264's.
+   And the offer's own hint is put in each section by itself: the SDK skipped a
+   codec that had an fmtp line anywhere in the SDP, and libwebrtc writes H265's
+   in the receiving sections but not in the sending one, so since `livekit`
+   0.15.0 an H265 share's offer went out without it (Jan 1 2027).
 
 9. **Gone: a closed room lets go of its remote participants.** Taken from
    upstream ([#1654](https://github.com/livekit/rust-sdks/pull/1654)) on Nov 18

@@ -642,30 +642,41 @@ impl PeerTransport {
         // with x-google-start-bitrate. This handles cases where the browser/WebRTC
         // didn't generate an fmtp line for a particular payload type (e.g., VP8
         // typically has no fmtp, while H.264/VP9-SVC/AV1 usually do).
-        let pts_with_fmtp: std::collections::HashSet<String> = out
+        // RIFT PATCH: looked for section by section, not in the whole SDP. libwebrtc writes
+        // H265's fmtp in the receiving sections and not in the sending one, which was then
+        // left without the hint.
+        let mut section = 0;
+        let pts_with_fmtp: std::collections::HashSet<(usize, String)> = out
             .iter()
             .filter_map(|line| {
                 let l = line.trim();
-                if let Some(rest) = l.strip_prefix("a=fmtp:") {
-                    rest.split_whitespace().next().map(|s| s.to_string())
-                } else {
-                    None
+                if l.starts_with("m=") {
+                    section += 1;
                 }
+                let pt = l.strip_prefix("a=fmtp:")?.split_whitespace().next()?;
+                Some((section, pt.to_string()))
             })
             .collect();
 
         // Find rtpmap lines and insert fmtp after them for video codecs without existing fmtp
         let mut final_out: Vec<String> = Vec::with_capacity(out.len() + target_pts.len());
+        let mut section = 0;
         for line in out.iter() {
             final_out.push(line.clone());
 
             // Check if this is an rtpmap line for a video codec without an existing fmtp line
             let l = line.trim();
+            if l.starts_with("m=") {
+                section += 1;
+            }
             if let Some(rest) = l.strip_prefix("a=rtpmap:") {
                 let mut it = rest.split_whitespace();
                 let pt = it.next().unwrap_or("");
                 let codec = it.next().unwrap_or("");
-                if is_target(codec) && !pt.is_empty() && !pts_with_fmtp.contains(pt) {
+                if is_target(codec)
+                    && !pt.is_empty()
+                    && !pts_with_fmtp.contains(&(section, pt.to_string()))
+                {
                     // Create fmtp line with x-google-start-bitrate
                     let fmtp_line =
                         format!("a=fmtp:{pt} x-google-start-bitrate={start_bitrate_kbps}");
@@ -1203,6 +1214,33 @@ m=video 9 UDP/TLS/RTP/SAVPF 107\r\n\
 a=rtpmap:107 H264/90000\r\n\
 a=fmtp:107 packetization-mode=1;x-google-start-bitrate=10800\r\n";
         assert_eq!(PeerTransport::munge_h265_start_bitrate(sdp, 9900), sdp);
+    }
+
+    /// RIFT PATCH: libwebrtc writes H265's parameters in a receiving section and leaves them
+    /// out of the sending one, which still needs the hint.
+    #[test]
+    fn a_section_without_fmtp_gets_the_hint_beside_one_with_it() {
+        let sdp = "v=0\r\n\
+m=video 9 UDP/TLS/RTP/SAVPF 37\r\n\
+a=recvonly\r\n\
+a=rtpmap:37 H265/90000\r\n\
+a=fmtp:37 level-id=93;tx-mode=SRST\r\n\
+m=video 9 UDP/TLS/RTP/SAVPF 37\r\n\
+a=sendonly\r\n\
+a=rtpmap:37 H265/90000\r\n";
+        let out = PeerTransport::munge_x_google_start_bitrate(sdp, 1000);
+        assert_eq!(
+            out,
+            "v=0\r\n\
+m=video 9 UDP/TLS/RTP/SAVPF 37\r\n\
+a=recvonly\r\n\
+a=rtpmap:37 H265/90000\r\n\
+a=fmtp:37 level-id=93;tx-mode=SRST;x-google-start-bitrate=1000\r\n\
+m=video 9 UDP/TLS/RTP/SAVPF 37\r\n\
+a=sendonly\r\n\
+a=rtpmap:37 H265/90000\r\n\
+a=fmtp:37 x-google-start-bitrate=1000\r\n"
+        );
     }
 
     #[test]
